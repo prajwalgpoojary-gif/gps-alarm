@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>GoNear — GPS Destination Alarm</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1220;--panel:#121e30;--panel2:#18263b;--line:#26364d;--text:#f4f7fb;--muted:#a5b3c7;--mint:#5ee0bd;--blue:#79aaff;--orange:#ffbf69;--red:#ff737d}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101b2d,#080e19 70%);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:520px;margin:auto;min-height:100vh;padding:env(safe-area-inset-top) 16px calc(20px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 16px}.brand{display:flex;gap:10px;align-items:center;font-weight:800;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,#5ee0bd,#4c91ff);display:grid;place-items:center;color:#071321;font-size:20px}.tag{font-size:11px;color:var(--mint);border:1px solid #2c665c;padding:6px 9px;border-radius:99px}
+h1{font-size:29px;line-height:1.15;margin:18px 0 8px;letter-spacing:-.8px}h2{font-size:18px;margin:0 0 8px}.sub{color:var(--muted);line-height:1.5;font-size:14px;margin:0 0 22px}
+.panel{background:rgba(18,30,48,.94);border:1px solid var(--line);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 14px 35px #0002}
+.eyebrow{font-size:11px;color:var(--mint);font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px}
+.range-big{font-size:34px;font-weight:800;letter-spacing:-1px}.range-big small{font-size:14px;color:var(--muted);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--mint);margin:18px 0 7px}
+.range-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.primary,.secondary,.danger{width:100%;border-radius:15px;padding:15px 16px;font-weight:800;margin-top:12px}.primary{background:var(--mint);color:#071720}.secondary{background:#263a55;color:var(--text);border:1px solid #3b5270}.danger{background:#492a37;color:#ffdce0;border:1px solid #75404c}
+.location-line{display:flex;align-items:center;gap:11px;color:var(--muted);font-size:13px;line-height:1.4}.dot{width:10px;height:10px;background:var(--mint);border-radius:50%;box-shadow:0 0 0 5px #5ee0bd20;flex:none}
+#setup,#journey{display:none}.show{display:block!important}
+.searchwrap{display:flex;gap:8px}.searchwrap input{min-width:0;flex:1;background:#0b1525;border:1px solid #30425b;border-radius:13px;padding:13px;color:var(--text);outline:none}.searchwrap input:focus{border-color:var(--mint)}
+.searchwrap button{background:#2c4260;color:white;border-radius:13px;padding:0 15px;font-weight:700}
+.results{display:none;margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.result{display:block;width:100%;text-align:left;padding:12px;background:#142238;color:var(--text);border-bottom:1px solid var(--line);font-size:13px}.result:last-child{border:0}
+#map{height:340px;border-radius:18px;border:1px solid var(--line);overflow:hidden;background:#18263b}.mapnote{font-size:11px;color:var(--muted);margin-top:8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#0c1727;border:1px solid #26364d;border-radius:16px;padding:14px}.stat .label{color:var(--muted);font-size:11px}.stat .value{font-size:23px;font-weight:800;margin-top:5px}.stat .unit{font-size:12px;color:var(--muted);font-weight:500}
+.destination{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}.destination b{color:var(--text);display:block;font-size:14px;margin-bottom:3px}
+.status{border-radius:13px;padding:11px 13px;background:#142b2c;color:#a8f3dd;font-size:12px;line-height:1.4;margin-top:12px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.controls button{margin:0}
+.alarm{display:none;position:fixed;inset:0;background:#080e19ed;z-index:2000;align-items:center;justify-content:center;padding:22px}.alarm.active{display:flex}.alarmbox{width:100%;max-width:420px;background:#241a2a;border:1px solid #8e4657;border-radius:25px;padding:25px;text-align:center;box-shadow:0 20px 80px #0009}.alarmicon{font-size:48px}.alarmbox h2{font-size:25px;margin:10px}.alarmbox p{color:#e7cbd1;font-size:14px;line-height:1.5}.alarmtime{font-size:13px;color:#ffb6c0}
+.smallprint{font-size:11px;color:var(--muted);line-height:1.55;margin:18px 3px}.back{background:none;color:var(--muted);padding:8px 0;font-size:13px}
+@media(min-width:560px){.app{padding-top:24px}.top{padding-top:10px}#map{height:390px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top"><div class="brand"><div class="logo">⌖</div><span>GoNear <span style="font-weight:500;color:var(--muted)">/ destination alarm</span></span></div><span class="tag">GPS AWARE</span></header>
+
+  <section id="setup" class="show">
+    <div class="eyebrow">01 · Set your arrival zone</div>
+    <h1>Get an alert<br>when you're near.</h1>
+    <p class="sub">Choose how close you want to be before the alarm rings. Your starting point is taken from your phone's current GPS location.</p>
+    <div class="panel">
+      <div class="eyebrow">Alarm radius</div>
+      <div class="range-big"><span id="radiusNumber">500</span> <small>metres</small></div>
+      <input id="radius" type="range" min="100" max="3000" step="50" value="500">
+      <div class="range-ends"><span>100 m · Close</span><span>3 km · Early</span></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Your starting location</div>
+      <div class="location-line"><span class="dot"></span><span id="gpsSetup">Your current phone location will be detected after you continue.</span></div>
+    </div>
+    <button class="primary" id="continueBtn">Continue to map <span aria-hidden="true">→</span></button>
+    <p class="smallprint">Allow location access when your browser asks. GPS works on a secure website (HTTPS) or localhost. Keep this page open while travelling.</p>
+  </section>
+
+  <section id="journey">
+    <button class="back" id="backBtn">← Change alarm radius</button>
+    <div class="eyebrow">02 · Choose your destination</div>
+    <h1>Where are you<br>heading?</h1>
+    <p class="sub">Search for a place or tap the map to set your destination.</p>
+    <div class="panel">
+      <div class="eyebrow">Destination</div>
+      <div class="searchwrap"><input id="destinationSearch" placeholder="Search place or address" autocomplete="off"><button id="searchBtn">Search</button></div>
+      <div class="results" id="results"></div>
+      <div class="destination" style="margin-top:14px"><span style="color:var(--mint)">●</span><div><b id="destinationName">No destination selected</b><span id="destinationCoords">Choose a place from search or tap the map</span></div></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Live map · OpenStreetMap</div>
+      <div id="map"></div>
+      <div class="mapnote">Green marker = you · Red marker = destination · Circle = your alarm radius</div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Journey information</div>
+      <div class="stats">
+        <div class="stat"><div class="label">Road distance</div><div class="value" id="distance">—</div><div class="unit">approximate route</div></div>
+        <div class="stat"><div class="label">Estimated time</div><div class="value" id="eta">—</div><div class="unit">route estimate</div></div>
+        <div class="stat"><div class="label">Your speed</div><div class="value" id="speed">—</div><div class="unit">from phone GPS</div></div>
+        <div class="stat"><div class="label">Alarm radius</div><div class="value" id="radiusDisplay">500 m</div><div class="unit">arrival alert zone</div></div>
+      </div>
+      <div class="status" id="status">Waiting for GPS location and destination.</div>
+      <div class="controls" style="margin-top:13px"><button class="primary" id="startBtn">Start journey</button><button class="secondary" id="stopBtn">Stop tracking</button></div>
+    </div>
+    <p class="smallprint">Distance and ETA use a road-route estimate when the routing service is available. GPS speed is measured by your phone and may fluctuate. This is an alarm prototype, not turn-by-turn navigation. Do not interact with the phone while driving.</p>
+  </section>
+</main>
+
+<div class="alarm" id="alarmOverlay" role="dialog" aria-modal="true">
+  <div class="alarmbox">
+    <div class="alarmicon">🔔</div><div class="eyebrow" style="color:#ff9eae">Destination reached</div>
+    <h2>You're near your destination!</h2>
+    <p>The arrival alarm will ring for up to 30 seconds. Snooze pauses repeat alerts for 5 minutes.</p>
+    <div class="alarmtime" id="alarmCountdown">Alarm active · 30 seconds</div>
+    <button class="primary" id="snoozeBtn">Snooze for 5 minutes</button>
+    <button class="secondary" id="arrivedBtn">I'm here · Stop alarm</button>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let radius=500, current=null, destination=null, map=null, userMarker=null, destMarker=null, radiusCircle=null, routeLine=null;
+let watchId=null, tracking=false, alarmTimer=null, countdownTimer=null, snoozeTimer=null, audioCtx=null, alarmUntil=0, insideRadius=false, lastRouteAt=0;
+const setup=$('setup'), journey=$('journey');
+
+$('radius').addEventListener('input',e=>{$('radiusNumber').textContent=e.target.value;radius=Number(e.target.value)});
+$('continueBtn').addEventListener('click',()=>{
+  radius=Number($('radius').value); $('radiusDisplay').textContent=radius+' m';
+  setup.classList.remove('show');journey.classList.add('show');
+  setTimeout(()=>{initMap();getInitialLocation()},180);
+});
+$('backBtn').addEventListener('click',()=>{stopTracking();journey.classList.remove('show');setup.classList.add('show')});
+$('searchBtn').addEventListener('click',searchDestination);
+$('destinationSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchDestination()});
+$('startBtn').addEventListener('click',startTracking);
+$('stopBtn').addEventListener('click',stopTracking);
+$('snoozeBtn').addEventListener('click',snoozeAlarm);
+$('arrivedBtn').addEventListener('click',()=>{stopAlarm();stopTracking();$('status').textContent='Journey completed. You can choose another destination.'});
+
+function setStatus(t){$('status').textContent=t}
+function initMap(){
+ if(map)return;
+ map=L.map('map',{zoomControl:true}).setView([20.5937,78.9629],5);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+ map.on('click',e=>setDestination(e.latlng.lat,e.latlng.lng,'Map pin'));
+ setTimeout(()=>map.invalidateSize(),250);
+}
+function getInitialLocation(){
+ if(!navigator.geolocation){$('gpsSetup').textContent='This browser does not support GPS location.';setStatus('Location is not supported by this browser.');return}
+ $('gpsSetup').textContent='Requesting permission to access your current location…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+   updatePosition(pos);$('gpsSetup').textContent='Current phone location detected. Your starting point is ready.';
+   map.setView([current.lat,current.lon],15);setStatus('GPS connected. Search for a destination or tap the map.');
+ },err=>{const msg=err.code===1?'Location permission was denied. Allow it in browser settings.':'Could not get GPS fix. Move to an open area and try again.';$('gpsSetup').textContent=msg;setStatus(msg)},
+ {enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+}
+function updatePosition(pos){
+ current={lat:pos.coords.latitude,lon:pos.coords.longitude,speed:pos.coords.speed,accuracy:pos.coords.accuracy};
+ const ll=[current.lat,current.lon];
+ if(!userMarker)userMarker=L.circleMarker(ll,{radius:9,color:'#0d513f',weight:3,fillColor:'#5ee0bd',fillOpacity:1}).addTo(map).bindPopup('Your current location');
+ else userMarker.setLatLng(ll);
+ if(!radiusCircle)radiusCircle=L.circle(ll,{radius:radius,color:'#40c9a5',weight:1,fillColor:'#40c9a5',fillOpacity:.09}).addTo(map);
+ else radiusCircle.setLatLng(ll).setRadius(radius);
+ const kmh=(current.speed==null||!isFinite(current.speed)||current.speed<0)?null:current.speed*3.6;
+ $('speed').textContent=kmh==null?'—':kmh.toFixed(1)+' <span class="unit">km/h</span>';
+ if(destination){updateStraightDistance();checkArrival();if(Date.now()-lastRouteAt>45000)fetchRoute()}
+}
+function setDestination(lat,lon,name){
+ destination={lat,lon,name};$('destinationName').textContent=name;$('destinationCoords').textContent=lat.toFixed(5)+', '+lon.toFixed(5);
+ if(destMarker)map.removeLayer(destMarker);
+ destMarker=L.marker([lat,lon]).addTo(map).bindPopup('Destination: '+name);
+ if(current)map.fitBounds(L.latLngBounds([[current.lat,current.lon],[lat,lon]]).pad(.18));else map.setView([lat,lon],14);
+ $('results').style.display='none';updateStraightDistance();fetchRoute();
+}
+async function searchDestination(){
+ const q=$('destinationSearch').value.trim();if(!q)return;
+ $('searchBtn').textContent='…';
+ try{
+  const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q='+encodeURIComponent(q));
+  const data=await res.json();const box=$('results');box.innerHTML='';
+  if(!data.length){box.innerHTML='<div class="result">No results found. Try a nearby landmark or full address.</div>'}
+  data.forEach(item=>{const b=document.createElement('button');b.className='result';b.textContent=item.display_name;b.onclick=()=>setDestination(Number(item.lat),Number(item.lon),item.name||item.display_name.split(',')[0]);box.appendChild(b)});
+  box.style.display='block';
+ }catch(e){setStatus('Place search is unavailable. Check your internet connection or tap the map.')}
+ finally{$('searchBtn').textContent='Search'}
+}
+function haversine(a,b){
+ const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
+ const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+ return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function fmtDist(m){return m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'}
+function updateStraightDistance(){
+ if(!current||!destination)return;
+ const d=haversine(current,destination);$('distance').textContent=fmtDist(d);
+ if(d<=radius)checkArrival();
+}
+async function fetchRoute(){
+ if(!current||!destination)return;lastRouteAt=Date.now();
+ try{
+  const url=`https://router.project-osrm.org/route/v1/driving/${current.lon},${current.lat};${destination.lon},${destination.lat}?overview=full&geometries=geojson`;
+  const r=await fetch(url);const data=await r.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('No route');
+  const route=data.routes[0];$('distance').textContent=fmtDist(route.distance);
+  const mins=Math.max(1,Math.round(route.duration/60));$('eta').textContent=mins>=60?Math.floor(mins/60)+'h '+(mins%60)+'m':mins+' min';
+  if(routeLine)routeLine.setLatLngs(route.geometry.coordinates.map(c=>[c[1],c[0]]));
+  else routeLine=L.polyline(route.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#679dff',weight:5,opacity:.8}).addTo(map);
+ }catch(e){
+  const d=haversine(current,destination);$('distance').textContent=fmtDist(d);
+  const speed=current.speed&&current.speed>1?current.speed: null;
+  $('eta').textContent=speed?Math.max(1,Math.round(d/speed/60))+' min':'—';
+  setStatus('Road-route estimate unavailable. Showing straight-line distance; ETA needs a route or reliable speed.');
+ }
+}
+function startTracking(){
+ if(!destination){setStatus('Please choose a destination first.');return}
+ if(!navigator.geolocation){setStatus('GPS is not supported in this browser.');return}
+ if(watchId!==null)return;
+ tracking=true;setStatus('Journey started. Keep this page open for live GPS updates.');
+ watchId=navigator.geolocation.watchPosition(pos=>{updatePosition(pos);if(destination)fetchRouteIfNeeded()},err=>setStatus('GPS update issue. Check location permission and signal.'),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+}
+function fetchRouteIfNeeded(){if(Date.now()-lastRouteAt>45000)fetchRoute()}
+function stopTracking(){tracking=false;if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}stopAlarm();setStatus('Tracking stopped.')}
+function checkArrival(){
+ if(!tracking||!current||!destination)return;
+ const d=haversine(current,destination),nowInside=d<=radius;
+ if(nowInside&&!insideRadius&&!snoozeTimer){insideRadius=true;triggerAlarm()}
+ if(!nowInside){insideRadius=false;if(snoozeTimer){clearTimeout(snoozeTimer);snoozeTimer=null}}
+}
+function triggerAlarm(){
+ stopAlarm();$('alarmOverlay').classList.add('active');alarmUntil=Date.now()+30000;
+ playBeep();alarmTimer=setInterval(()=>{if(Date.now()>=alarmUntil){stopAlarmSound();clearInterval(alarmTimer);alarmTimer=null;$('alarmCountdown').textContent='Alarm ended · Snooze or mark arrived';}else{$('alarmCountdown').textContent='Alarm active · '+Math.ceil((alarmUntil-Date.now())/1000)+' seconds';}},250);
+}
+function playBeep(){
+ try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();let n=0;
+ const beep=()=>{if(!audioCtx||n>=15)return;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=n%2?880:660;gain.gain.value=.12;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.18);n++;setTimeout(beep,450)};
+ beep();if(navigator.vibrate)navigator.vibrate([300,150,300,150,300]);
+ }catch(e){$('alarmCountdown').textContent='Alarm active · sound may be blocked by browser'}
+}
+function stopAlarmSound(){if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null}if(navigator.vibrate)navigator.vibrate(0)}
+function stopAlarm(){if(alarmTimer){clearInterval(alarmTimer);alarmTimer=null}stopAlarmSound();$('alarmOverlay').classList.remove('active')}
+function snoozeAlarm(){
+ stopAlarm();if(snoozeTimer)clearTimeout(snoozeTimer);
+ $('status').textContent='Snoozed for 5 minutes. If you are still inside the arrival radius, the alarm can ring again.';
+ snoozeTimer=setTimeout(()=>{snoozeTimer=null;if(tracking&&current&&destination&&haversine(current,destination)<=radius)triggerAlarm()},300000);
+}
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
